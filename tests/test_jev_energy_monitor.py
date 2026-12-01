@@ -16,7 +16,7 @@ NOW = datetime(2026,9,28,19,tzinfo=timezone.utc)
 
 def review_response(choice, **extra):
     options = ('unusual_low','unusual_high','typical','insufficient_data')
-    return {'model':'jev-1.13.0','answers':{'energy_review':{
+    return {'model':'jev-1.14.0','answers':{'energy_review':{
         'type':'choice','choice':choice,'confidence':1.,
         'probabilities':{k:float(k == choice) for k in options}, **extra}}}
 
@@ -43,7 +43,7 @@ class MonitorTests(unittest.TestCase):
                      review_response('insufficient_data', confidence=True),
                      review_response('insufficient_data', probabilities={}),
                      review_response('insufficient_data', confidence=float('nan')),
-                     {'model':'jev-1.13.0','answers':{'energy_review':{'type':'choice','choice':'insufficient_data'}}}]
+                     {'model':'jev-1.14.0','answers':{'energy_review':{'type':'choice','choice':'insufficient_data'}}}]
         for response in responses:
             with self.subTest(response=response), patch.object(j,'sample_from',return_value=self.sample):
                 (self.data/'jev_energy_state.json').unlink(missing_ok=True)
@@ -121,7 +121,7 @@ class MonitorTests(unittest.TestCase):
     def test_six_hour_review_and_minimum_interval(self):
         for age, expected in ((21600, 1), (21599, 0), (60, 0)):
             j.save(self.data/'jev_energy_state.json', {'lastCall':NOW.timestamp()-age})
-            ask=Mock(return_value={'model':'jev-1.13.0','answers':{}})
+            ask=Mock(return_value={'model':'jev-1.14.0','answers':{}})
             with patch.object(j,'sample_from',return_value=self.sample):
                 report=j.tick(self.data,{'enabled':True,'review_interval_seconds':1},
                               NOW.timestamp(),mutate=True,ask=ask)
@@ -162,7 +162,7 @@ class MonitorTests(unittest.TestCase):
 
     def test_candidate_persists_before_delivery_and_never_repeats(self):
         self.seed_candidate()
-        response={'model':'jev-1.13.0','answers':{'low_energy':{'type':'choice','choice':'unusual_low',
+        response={'model':'jev-1.14.0','answers':{'low_energy':{'type':'choice','choice':'unusual_low',
                   'confidence':1.,'probabilities':{'unusual_low':1.,'expected_low':0.,'review':0.}}}}
         def deliver(message,identifier):
             state=json.loads((self.data/'jev_energy_state.json').read_text())

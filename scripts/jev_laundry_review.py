@@ -25,7 +25,7 @@ class JevBudgetUnavailable(RuntimeError):
 
 
 REQUEST = {
-    'model': 'jev-1.13.0',
+    'model': 'jev-1.14.0',
     'state': {'synthetic_test': True, 'cycle_active_signal': False,
               'remaining_seconds': 2002, 'countdown_is_decreasing': True},
     'questions': {'interpretation': {'type': 'choice',

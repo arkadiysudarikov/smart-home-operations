@@ -92,7 +92,7 @@ def routine_order(data, identifiers, now):
     """Reuse bounded model advice only after reapplying current evidence gates."""
     advice = load(data/'jev_house_advice.json')
     at = advice.get('at')
-    attention = (advice.get('choices',{}).get('attention') if advice.get('model')=='jev-1.13.0'
+    attention = (advice.get('choices',{}).get('attention') if advice.get('model')=='jev-1.14.0'
                  and type(at) in (int,float) and 0 <= now-at <= 600 else None)
     preferred = {'detergent':'detergent_tank_low','energy':'energy_high_on'}.get(attention)
     return sorted(identifiers, key=lambda key:(key != preferred, key))
@@ -100,7 +100,7 @@ def routine_order(data, identifiers, now):
 
 def household_order(data, pending, now):
     advice = load(data/'jev_house_advice.json');at=advice.get('at')
-    attention = (advice.get('choices',{}).get('attention') if advice.get('model')=='jev-1.13.0'
+    attention = (advice.get('choices',{}).get('attention') if advice.get('model')=='jev-1.14.0'
                  and type(at) in (int,float) and 0 <= now-at <= 600 else None)
     def category(key):
         return 'temperature' if key.startswith('temperature:') else 'energy' if key.startswith('cooling:') else 'openings'

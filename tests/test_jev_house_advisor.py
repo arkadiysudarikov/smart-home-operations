@@ -93,6 +93,15 @@ class AdvisorTests(unittest.TestCase):
         self.assertEqual(j.cached(self.data,evidence(),NOW+601),{})
         self.assertEqual(j.cached(self.data,evidence(),NOW-1),{})
 
+    def test_upgrade_rejects_old_model_response_and_cache(self):
+        old = response(savings='cooling_open')
+        old['model'] = 'jev-1.13.0'
+        with self.assertRaises(ValueError):
+            j.remember(self.data, evidence(), old, NOW)
+        saved = j.remember(self.data, evidence(), response(savings='cooling_open'), NOW)
+        j.save(self.data/'jev_house_advice.json', {**saved, 'model': old['model']})
+        self.assertEqual(j.cached(self.data, evidence(), NOW), {})
+
     def test_refresh_persists_attempt_before_network_and_failure_does_not_repeat(self):
         def fail(payload):
             self.assertEqual(j.load(self.data/'jev_house_attempt.json')['at'],NOW)

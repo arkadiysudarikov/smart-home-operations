@@ -62,7 +62,7 @@ class EnergyLowTests(unittest.TestCase):
         self.assertTrue(low.response_allows(self.response()))
 
     def response(self, confidence=0.98):
-        return {"model": "jev-1.13.0", "answers": {"low_energy": {
+        return {"model": "jev-1.14.0", "answers": {"low_energy": {
             "type": "choice", "choice": "unusual_low", "confidence": confidence,
             "probabilities": {"unusual_low": .98, "review": .02, "expected_low": 0}}}}
 
