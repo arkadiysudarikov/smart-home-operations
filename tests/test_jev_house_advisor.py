@@ -102,6 +102,17 @@ class AdvisorTests(unittest.TestCase):
         j.save(self.data/'jev_house_advice.json', {**saved, 'model': old['model']})
         self.assertEqual(j.cached(self.data, evidence(), NOW), {})
 
+    def test_attention_receipt_matches_actual_render_and_review(self):
+        e = evidence(security_trouble_count=3)
+        with patch.object(j, 'facts', return_value=e), patch.object(j, 'refresh', return_value={'status':'reviewed'}):
+            j.remember(self.data, e, response(maintenance='security'), NOW)
+            reply = j.reviewed_attention(self.data, NOW)
+            self.assertIn('3 trouble conditions', reply)
+            receipt = json.loads((self.data/'siri_attention_receipts.jsonl').read_text())
+            self.assertEqual(receipt['model'], j.MODEL)
+            self.assertEqual(receipt['review'], 'reviewed')
+            self.assertEqual(receipt['replySha256'], j.hashlib.sha256(reply.encode()).hexdigest())
+
     def test_refresh_persists_attempt_before_network_and_failure_does_not_repeat(self):
         def fail(payload):
             self.assertEqual(j.load(self.data/'jev_house_attempt.json')['at'],NOW)

@@ -299,6 +299,30 @@ def attention_text(e, choices):
     return ' '.join(result)
 
 
+def reviewed_attention(data, now):
+    """Record the model evidence used for this reply without retaining household text."""
+    try:
+        review = refresh(data, now)
+    except (ValueError, OSError, TypeError):
+        review = {'status': 'unavailable'}
+    current = facts(data, now)
+    choices = cached(data, current, now)
+    reply = attention_text(current, choices)
+    count = current.get('security_trouble_count')
+    if choices.get('maintenance') == 'security' and type(count) is int and count > 0:
+        reply += f" Alarm.com lists {count} trouble conditions for review."
+    receipt = {'at': now, 'review': review['status'], 'model': MODEL if choices else None,
+               'choices': {k: choices[k] for k in ('attention','service','maintenance') if k in choices},
+               'replySha256': hashlib.sha256(reply.encode()).hexdigest()}
+    # Concurrent requests append separate short records.
+    try:
+        with (data/'siri_attention_receipts.jsonl').open('a') as stream:
+            stream.write(json.dumps(receipt) + '\n')
+    except OSError:
+        pass
+    return reply
+
+
 def savings_text(e, choices):
     choice = choices.get('savings')
     if choice=='cooling_open' and e['cooling_open']:
