@@ -44,9 +44,11 @@ def dispatch(command):
                 "--mode", command]
         options = dict(capture_output=True, text=True, check=False)
         if command == "attention":
+            request = urllib.request.Request("http://127.0.0.1:18765/action/siri-attention", data=b"", method="POST")
             try:
-                result = subprocess.run([*args, "--review"], timeout=12, **options)
-            except subprocess.TimeoutExpired:
+                with urllib.request.urlopen(request, timeout=12) as response:
+                    return spoken_response(response.read(16384).decode())
+            except (OSError, ValueError):
                 result = subprocess.run(args, timeout=5, **options)
         else:
             result = subprocess.run(args, timeout=30, **options)

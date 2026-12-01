@@ -71,7 +71,7 @@ class Operations(unittest.TestCase):
         self.assertEqual(report['coverage']['appleHome'],'stale_manual_review')
 
     def test_jev_reorders_household_attention_without_demoting_temperature(self):
-        self.put('jev_house_advice.json',{'model':'jev-1.13.0','at':self.now,'choices':{'attention':'energy'}})
+        self.put('jev_house_advice.json',{'model':'jev-1.14.0','at':self.now,'choices':{'attention':'energy'}})
         pending=['door:garage','cooling:bedroom','temperature:kitchen']
         self.assertEqual(h.household_order(self.data,pending,self.now),
                          ['temperature:kitchen','cooling:bedroom','door:garage'])

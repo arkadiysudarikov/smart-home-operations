@@ -3387,6 +3387,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/action/announce-help":
             payload = run([str(python_bin()), str(ROOT / "scripts/generate_alerts.py"), "--help-announcement", "--speak"], timeout=55)
             return (200 if payload["ok"] else 500), payload
+        if path == "/action/siri-attention":
+            if self.client_address[0] not in {"127.0.0.1", "::1"}:
+                return 403, {"ok": False, "error": "local requests only"}
+            # The GUI LaunchAgent has access to the JEV credential. Siri owns
+            # playback. This entry point only returns the attention briefing.
+            result = run([python_bin(), str(ROOT / "scripts/house_briefing.py"),
+                          "--mode", "attention", "--review"], timeout=11)
+            if result["ok"] and result["stdout"].strip():
+                return 200, {"ok": True, "message": result["stdout"].strip()}
+            return 503, {"ok": False, "message": "Home priority review unavailable."}
         if path in {"/action/dr-house-" + mode for mode in ("status", "energy", "complications", "discharge", "night", "changes", "explain", "hold", "leave", "unusual", "departure", "quiet", "morning", "running", "openings", "resume", "washerfree", "more", "repeat", "snooze", "why", "acknowledge", "attention", "savings", "diagnostics", "routine", "wait", "laundrytime", "recap")}:
             mode = path.removeprefix("/action/dr-house-")
             payload = run([str(python_bin()), str(ROOT / "scripts/house_briefing.py"), "--mode", mode, "--speak"], timeout=120)

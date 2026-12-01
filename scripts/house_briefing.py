@@ -384,6 +384,10 @@ def main():
         print(json.dumps({"ok": True, "acknowledged": count,
                           "status": "acknowledged", "message": "Announcements acknowledged. Repeats stopped."}))
         return 0
+    if args.review:
+        from jev_house_advisor import reviewed_attention
+        print(reviewed_attention(alerts.DATA_DIR, datetime.now(timezone.utc).timestamp()))
+        return 0
     if args.speak:
         lock = (alerts.DATA_DIR / "dr_house.lock").open("a")
         try:
@@ -401,7 +405,7 @@ def main():
         from announcement_followup import request
         message = request("snooze", mutate=True)
     else:
-        if args.review or args.speak and args.mode in ('energy','complications','attention','savings','diagnostics','routine','more','status','changes','wait','laundrytime','unusual','recap'):
+        if args.speak and args.mode in ('energy','complications','attention','savings','diagnostics','routine','more','status','changes','wait','laundrytime','unusual','recap'):
             import jev_house_advisor as advisor
             # Failure, exhausted budget, or cooldown must not prevent the reply.
             try:

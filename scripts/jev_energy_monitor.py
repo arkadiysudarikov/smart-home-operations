@@ -20,6 +20,30 @@ def fresh(value, now, seconds=180):
     return 0 <= now-stamp(value) <= seconds
 
 
+def sense_ev_observation(sense, valid_power):
+    devices = sense.get('devices')
+    if not valid_power or not isinstance(devices, list) or not all(isinstance(d, dict) for d in devices):
+        return None
+    readings = [d.get('watts') for d in devices if d.get('id') == 'category-ev']
+    if readings:
+        if len(readings) == 1 and low.number(readings[0]):
+            return readings[0] >= 500
+        return None
+    # A reconciled live breakdown describes what Sense detected. "Other" can
+    # still contain charging, so keep this cohort distinct from measured off.
+    if sense.get('type') != 'realtime_update' or not sense.get('sampleAt'):
+        return None
+    loads = [d for d in devices if d.get('id') != 'solar']
+    ids = [d.get('id') for d in loads]
+    if ('unknown' not in ids or not all(isinstance(i, str) and i for i in ids)
+            or len(ids) != len(set(ids)) or not all(low.number(d.get('watts')) for d in loads)):
+        return None
+    total = sense['watts']
+    if abs(sum(d['watts'] for d in loads) - total) <= max(1, total * .01):
+        return 'not_detected'
+    return None
+
+
 def sample_from(data, now):
     sense = load(data/'sense_now_latest.json')
     presence = load(data/'display_awake_presence_state.json')
@@ -59,20 +83,16 @@ def sample_from(data, now):
                       and v.get('characteristic') == 'CurrentHeatingCoolingState']
         if thermostat and all(type(v) is int and v in (0,1,2) for v in thermostat):
             hvac = any(v != 0 for v in thermostat)
-    # The virtual Car Charging switch can be off merely because evidence is
-    # missing. Only an explicit fresh Sense EV category supplies this context.
-    car = [v.get('watts') for v in sense.get('devices', []) if v.get('id') == 'category-ev']
-    if valid_power and len(car) == 1 and low.number(car[0]):
-        ev = car[0] >= 500
+    ev = sense_ev_observation(sense, valid_power)
     return {'at': measured_at, 'source': 'sense_whole_house',
             'load_kw': watts/1000 if valid_power else None,
             'verified': valid_power, 'home': home, 'hvac': hvac, 'ev': ev}
 
 
 def review_request(sample, usual):
-    return {'model': 'jev-1.13.0', 'state': {
+    return {'model': 'jev-1.14.0', 'state': {
         'whole_house_kw': sample['load_kw'], 'matching_history_kw': usual,
-        'someone_home': sample['home'], 'hvac_running': sample['hvac'], 'ev_charging': sample['ev']},
+        'someone_home': sample['home'], 'hvac_running': sample['hvac'], 'sense_ev_observation': sample['ev']},
         'questions': {'energy_review': {'type': 'choice',
             'instructions': 'Review energy evidence. Null is unknown. Do not infer appliance faults or causes. Missing context or baseline requires insufficient_data. This is advisory; never authorizes announcements.',
             'criteria': {'unusual_low': 'Complete matching context and load is less than half baseline.',
@@ -135,7 +155,8 @@ def _tick(data, config, now, *, mutate, ask, deliver):
               'historySamples': len(history), 'contextKnown': low.context(sample) is not None,
               'freshPower': sample['verified'], 'delivery': None}
     report['lowEnergyStatus'] = decision['status']
-    report['missingContext'] = [key for key in ('home','hvac','ev') if type(sample.get(key)) is not bool]
+    report['missingContext'] = [key for key in ('home','hvac','ev') if not (low.valid_ev(sample.get(key)) if key == 'ev' else type(sample.get(key)) is bool)]
+    report['senseEvObservation'] = sample.get('ev')
     # A single owner lock surrounds this function. Persist attempts before network.
     last_call = state.get('lastCall', 0)
     # Increase useful coverage without minute-by-minute model polling. The

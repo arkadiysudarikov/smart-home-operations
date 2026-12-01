@@ -14,7 +14,7 @@ from additional_announcements import load, save, stamp, daytime
 from energy_low import number
 from jev_laundry_review import JevBudgetUnavailable, call_jev
 
-MODEL = 'jev-1.13.0'
+MODEL = 'jev-1.14.0'
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = Path.home()/'Library/Application Support/SmartHomeMonitor'
 CATEGORIES = {
@@ -207,6 +207,8 @@ def validated(response, evidence):
 
 
 def remember(data, evidence, response, now):
+    if response.get('model') != MODEL:
+        raise ValueError('Unexpected JEV model')
     report = {'at':now, 'hash':digest(evidence), 'choices':validated(response,evidence),
               'model':MODEL, 'usage':response.get('usage'), 'audioExecuted':False}
     save(data/'jev_house_advice.json',report)
@@ -216,7 +218,7 @@ def remember(data, evidence, response, now):
 def cached(data, evidence, now):
     report = load(data/'jev_house_advice.json')
     at = report.get('at')
-    if not number(at) or not 0<=now-at<=600 or report.get('hash')!=digest(evidence):
+    if report.get('model') != MODEL or not number(at) or not 0<=now-at<=600 or report.get('hash')!=digest(evidence):
         return {}
     # Reapply local gates even to persisted model choices.
     allowed = supported(evidence)
@@ -295,6 +297,30 @@ def attention_text(e, choices):
     if not e['reporting_openings'] or e['load_kw'] is None:
         result.append('Some sensor readings are unavailable; this is not an all-clear.')
     return ' '.join(result)
+
+
+def reviewed_attention(data, now):
+    """Record the model evidence used for this reply without retaining household text."""
+    try:
+        review = refresh(data, now)
+    except (ValueError, OSError, TypeError):
+        review = {'status': 'unavailable'}
+    current = facts(data, now)
+    choices = cached(data, current, now)
+    reply = attention_text(current, choices)
+    count = current.get('security_trouble_count')
+    if choices.get('maintenance') == 'security' and type(count) is int and count > 0:
+        reply += f" Alarm.com lists {count} trouble conditions for review."
+    receipt = {'at': now, 'review': review['status'], 'model': MODEL if choices else None,
+               'choices': {k: choices[k] for k in ('attention','service','maintenance') if k in choices},
+               'replySha256': hashlib.sha256(reply.encode()).hexdigest()}
+    # Concurrent requests append separate short records.
+    try:
+        with (data/'siri_attention_receipts.jsonl').open('a') as stream:
+            stream.write(json.dumps(receipt) + '\n')
+    except OSError:
+        pass
+    return reply
 
 
 def savings_text(e, choices):
