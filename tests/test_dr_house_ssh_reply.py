@@ -29,21 +29,19 @@ class SiriReplyTests(unittest.TestCase):
 
     def test_attention_returns_the_priority_to_siri_without_intercom(self):
         reply = "First priority: Check the reported opening."
-        with mock.patch.object(dr_house_ssh.subprocess, "run", return_value=
-                subprocess.CompletedProcess([], 0, reply + "\n", "")) as run, \
-                mock.patch.object(dr_house_ssh.urllib.request, "urlopen") as http:
+        with mock.patch.object(dr_house_ssh.urllib.request, "urlopen") as http:
+            http.return_value.__enter__.return_value.read.return_value = json.dumps(
+                {"ok": True, "message": reply}).encode()
             self.assertEqual(dispatch("attention"), reply)
-            self.assertEqual(run.call_args.args[0][-3:], ["--mode", "attention", "--review"])
-            http.assert_not_called()
+            self.assertEqual(http.call_args.args[0].full_url, "http://127.0.0.1:18765/action/siri-attention")
 
     def test_attention_uses_local_reply_if_review_times_out(self):
-        with mock.patch.object(dr_house_ssh.subprocess, "run", side_effect=[
-            subprocess.TimeoutExpired("house_briefing.py", 12),
-            subprocess.CompletedProcess([], 0, "First priority: Check the reported opening.", ""),
-        ]) as run:
+        with mock.patch.object(dr_house_ssh.urllib.request, "urlopen", side_effect=TimeoutError), \
+                mock.patch.object(dr_house_ssh.subprocess, "run", return_value=
+                    subprocess.CompletedProcess([], 0, "First priority: Check the reported opening.", "")) as run:
             self.assertTrue(dispatch("attention").startswith("First priority"))
             self.assertEqual(run.call_args.args[0][-2:], ["--mode", "attention"])
-            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_count, 1)
 
     def test_extracts_spoken_message_from_nested_cli_output(self):
         raw = json.dumps({"ok": True, "stdout": json.dumps({
