@@ -13,7 +13,9 @@ review is not proof of an audible announcement.
 - Owner presence requires a carried-device confirmation within 90 seconds.
   This is not a complete family-presence feed.
 - HVAC requires fresh snapshot and Alarm.com source timestamps. EV requires an
-  explicit fresh Sense `category-ev` reading. Missing categories stay unknown;
+  fresh Sense EV observation. A reconciled realtime load breakdown without an EV row
+  is tracked separately as `not_detected`. This can include unidentified charging
+  in Other and only matches history with the same observation. Incomplete breakdowns stay unknown;
   an off virtual switch is not evidence that charging is absent.
 - Unknown context blocks baseline collection and low-energy announcements.
   Seven matching prior days are required; elapsed time alone does not satisfy it.

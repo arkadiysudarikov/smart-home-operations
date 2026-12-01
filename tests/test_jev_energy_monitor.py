@@ -127,6 +127,18 @@ class MonitorTests(unittest.TestCase):
                               NOW.timestamp(),mutate=True,ask=ask)
             self.assertEqual(ask.call_count,expected)
 
+    def test_reconciled_active_devices_are_distinct_from_confirmed_off(self):
+        sense = {'type':'realtime_update', 'sampleAt':NOW.isoformat(), 'watts':2100,
+                 'devices':[{'id':'unknown','watts':1900},{'id':'always_on','watts':200},
+                            {'id':'solar','watts':1500}]}
+        self.assertEqual(j.sense_ev_observation(sense, True), 'not_detected')
+        self.assertNotEqual(j.low.context({**self.sample,'ev':'not_detected'}),
+                            j.low.context({**self.sample,'ev':False}))
+        self.assertIsNone(j.sense_ev_observation(sense, False))
+        self.assertIsNone(j.sense_ev_observation({**sense,'watts':4000}, True))
+        self.assertIsNone(j.sense_ev_observation({**sense,'devices':[]}, True))
+        self.assertIs(j.sense_ev_observation({**sense,'devices':[{'id':'category-ev','watts':500}]}, True), True)
+
     def test_adapter_missing_ev_is_unknown_not_virtual_switch_off(self):
         j.save(self.data/'sense_now_latest.json', {'ok':True,'online':True,
             'capturedAt':NOW.isoformat(),'watts':300,'devices':[]})
