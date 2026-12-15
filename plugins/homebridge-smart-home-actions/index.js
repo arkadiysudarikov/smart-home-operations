@@ -21,6 +21,13 @@ const DEFAULT_ACTIONS = [
   { id: "panel-off", name: "🛡️ Off", path: "/action/panel-off", timeoutMs: 120000 },
 ];
 
+function homeKitName(value) {
+  const name = String(value ?? "").normalize("NFKD")
+    .replace(/[^A-Za-z0-9 '\-.,()]/g, "")
+    .replace(/\s+/g, " ").replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+  return name || "Smart Home Action";
+}
+
 function normalizeConfiguredActions(configuredActions) {
   const configured = Array.isArray(configuredActions) && configuredActions.length
     ? configuredActions.filter((action) => !RETIRED_ACTION_IDS.has(action.id))
@@ -84,13 +91,13 @@ class SmartHomeActionsPlatform {
 
       let accessory = this.accessories.get(uuid);
       if (!accessory) {
-        accessory = new this.api.platformAccessory(action.name, uuid);
+        accessory = new this.api.platformAccessory(homeKitName(action.name), uuid);
         accessory.context.action = action;
         this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
       }
 
-      if (accessory.displayName !== action.name) {
-        accessory.updateDisplayName(action.name);
+      if (accessory.displayName !== homeKitName(action.name)) {
+        accessory.updateDisplayName(homeKitName(action.name));
       }
       accessory.context.action = action;
       this.configureSwitch(accessory);
@@ -107,14 +114,14 @@ class SmartHomeActionsPlatform {
 
   configureSwitch(accessory) {
     const action = accessory.context.action;
-    const service = accessory.getService(this.Service.Switch) || accessory.addService(this.Service.Switch, action.name);
+    const service = accessory.getService(this.Service.Switch) || accessory.addService(this.Service.Switch, homeKitName(action.name));
     service.displayName = action.name;
-    service.setCharacteristic(this.Characteristic.Name, action.name);
+    service.setCharacteristic(this.Characteristic.Name, homeKitName(action.name));
     service.addOptionalCharacteristic(this.Characteristic.ConfiguredName);
     service.setCharacteristic(this.Characteristic.ConfiguredName, action.name);
 
     accessory.getService(this.Service.AccessoryInformation)
-      .setCharacteristic(this.Characteristic.Name, action.name)
+      .setCharacteristic(this.Characteristic.Name, homeKitName(action.name))
       .setCharacteristic(this.Characteristic.Manufacturer, "Smart Home Monitor")
       .setCharacteristic(this.Characteristic.Model, "Local Action Switch")
       .setCharacteristic(this.Characteristic.SerialNumber, `smart-home-action-${action.id || action.name}`);
@@ -217,3 +224,5 @@ class SmartHomeActionsPlatform {
 module.exports.normalizeConfiguredActions = normalizeConfiguredActions;
 module.exports.shouldSuppressStartupReplay = shouldSuppressStartupReplay;
 module.exports.DEFAULT_STARTUP_REPLAY_PROTECTION_MS = DEFAULT_STARTUP_REPLAY_PROTECTION_MS;
+
+module.exports.homeKitName = homeKitName;
