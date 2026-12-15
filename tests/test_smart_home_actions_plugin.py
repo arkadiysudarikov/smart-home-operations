@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_PATH = ROOT / "plugins" / "homebridge-smart-home-actions" / "index.js"
-NODE = Path.home() / ".local" / "node-v24.16.0-darwin-arm64" / "bin" / "node"
+NODE = Path.home() / ".local" / "node-v24.22.2-darwin-arm64" / "bin" / "node"
 
 
 class SmartHomeActionsPluginTest(unittest.TestCase):
@@ -63,10 +63,33 @@ process.stdout.write(JSON.stringify(actions));
         self.assertIn("service.addOptionalCharacteristic(this.Characteristic.ConfiguredName)", source)
         self.assertIn("service.setCharacteristic(this.Characteristic.ConfiguredName, action.name)", source)
         self.assertNotIn("getCharacteristic(this.Characteristic.ConfiguredName)", source)
-        self.assertIn("this.Characteristic.Name, action.name", source)
+        self.assertIn("this.Characteristic.Name, homeKitName(action.name)", source)
         self.assertIn("this.api.updatePlatformAccessories([accessory])", source)
         self.assertIn('"X-Smart-Home-Source": PLUGIN_NAME', source)
         self.assertIn('"X-Smart-Home-Reason": `homekit-switch:${action.id || "custom"}`', source)
+
+    def test_homekit_names_keep_actions_and_identifiers_intact(self) -> None:
+        script = """
+const plugin = require(process.argv[1]);
+const actions = plugin.normalizeConfiguredActions([]);
+process.stdout.write(JSON.stringify({
+  names: actions.map(a => ({id: a.id, label: a.name, hap: plugin.homeKitName(a.name), path: a.path})),
+  fallback: plugin.homeKitName("⚙️"),
+  plain: plugin.homeKitName("Clear Announcements"),
+}));
+"""
+        result = subprocess.run([str(NODE), "-e", script, str(PLUGIN_PATH)],
+                                check=True, capture_output=True, text=True)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["plain"], "Clear Announcements")
+        self.assertEqual(data["fallback"], "Smart Home Action")
+        by_id = {a["id"]: a for a in data["names"]}
+        self.assertEqual(by_id["panel-stay"]["label"], "🛡️ Armed Stay")
+        self.assertEqual(by_id["panel-stay"]["hap"], "Armed Stay")
+        self.assertEqual(by_id["panel-stay"]["path"], "/action/panel-stay")
+        for action in data["names"]:
+            self.assertRegex(action["hap"], r"^[A-Za-z0-9](?:.*[A-Za-z0-9])?$")
+            self.assertTrue(action["hap"].isascii())
 
     def test_startup_replay_protection_suppresses_only_early_on_events(self) -> None:
         script = """
